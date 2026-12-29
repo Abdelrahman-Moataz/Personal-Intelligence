@@ -20,7 +20,8 @@
 # The heartbeat job at the end exists because GitHub disables scheduled
 # workflows in repositories with no activity for 60 days. It writes a timestamp
 # to a throwaway branch on every run, so the schedule keeps running and main is
-# never touched.
+# never touched. That branch carries a vercel.json that tells Vercel not to build
+# it, because otherwise every heartbeat mails a failed preview deployment.
 
 name: Supabase keepalive
 
@@ -98,6 +99,11 @@ jobs:
           git rm -rf --cached . >/dev/null
           mkdir -p .keepalive
           date -u +"%Y-%m-%dT%H:%M:%SZ" > .keepalive/last-run.txt
-          git add .keepalive/last-run.txt
+          # Vercel builds a preview deployment for every branch of this repo, and
+          # those builds fail on this branch (no app code here), so Vercel mails a
+          # failure on every heartbeat. Vercel reads its git config from the commit
+          # it builds, so the skip rule has to be on this branch itself.
+          printf '%s\n' '{"git":{"deploymentEnabled":{"keepalive-*":false}}}' > vercel.json
+          git add .keepalive/last-run.txt vercel.json
           git commit -m "keepalive heartbeat"
           git push --force origin keepalive-heartbeat
