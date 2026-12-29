@@ -14,8 +14,8 @@
 # already ship inside the deployed web builds of these apps, and they only grant
 # what Row Level Security allows. No secret is stored in this file.
 #
-# To add a project: add one entry to the matrix with its project URL, a table
-# its publishable key can read, and that key.
+# To add a project: add it to the matrix, add a KEY_<NAME> entry under env, and
+# add one line to the case statement that picks the key.
 #
 # The heartbeat job at the end exists because GitHub disables scheduled
 # workflows in repositories with no activity for 60 days. It writes a timestamp
@@ -42,6 +42,9 @@ concurrency:
 jobs:
   ping:
     runs-on: ubuntu-latest
+    env:
+      KEY_IDEAFORGE: sb_publishable_7Ihrd4QdbObH8khgUSqlKQ_IVwfsQEO
+      KEY_EGGQUEST: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpienZmeGR2YmloZXZ4dHZuaGViIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY3MDA1ODgsImV4cCI6MjExMjI3NjU4OH0.cHunhiLgUvw_G6dPZKQDinJt3OhagRsIzHeIel52jkw
     strategy:
       fail-fast: false
       matrix:
@@ -49,22 +52,24 @@ jobs:
           - name: IdeaForge
             url: https://jvqjgymftnohgbbcxkoo.supabase.co
             table: ideas
-            key: sb_publishable_7Ihrd4QdbObH8khgUSqlKQ_IVwfsQEO
           - name: eggquest
             url: https://jbzvfxdvbihevxtvnheb.supabase.co
             table: saves
-            key: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpienZmeGR2YmloZXZ4dHZuaGViIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY3MDA1ODgsImV4cCI6MjExMjI3NjU4OH0.cHunhiLgUvw_G6dPZKQDinJt3OhagRsIzHeIel52jkw
     steps:
       - name: Ping ${{ matrix.name }}
         env:
           NAME: ${{ matrix.name }}
           URL: ${{ matrix.url }}
           TABLE: ${{ matrix.table }}
-          KEY: ${{ matrix.key }}
         run: |
           set -euo pipefail
+          case "${NAME}" in
+            IdeaForge) KEY="${KEY_IDEAFORGE}" ;;
+            eggquest)  KEY="${KEY_EGGQUEST}" ;;
+            *) echo "::error::no publishable key is wired for ${NAME}"; exit 1 ;;
+          esac
           if [ -z "${KEY}" ] || [ -z "${URL}" ] || [ -z "${TABLE}" ]; then
-            echo "::error::${NAME} is missing its url, table or key in the workflow matrix."
+            echo "::error::${NAME} is missing its url, table or key."
             exit 1
           fi
           code=$(curl -sS --max-time 25 -o /tmp/body -w '%{http_code}' \
